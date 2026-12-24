@@ -11,7 +11,6 @@ import type { NextClerkProviderProps } from '../../types';
 import { canUseKeyless } from '../../utils/feature-flags';
 import { mergeNextClerkPropsWithEnv } from '../../utils/mergeNextClerkPropsWithEnv';
 import { RouterTelemetry } from '../../utils/router-telemetry';
-import { invalidateCacheAction } from '../server-actions';
 import { ClerkScripts } from './ClerkScripts';
 import { useAwaitablePush } from './useAwaitablePush';
 import { useAwaitableReplace } from './useAwaitableReplace';
@@ -56,7 +55,7 @@ const NextClientClerkProvider = <TUi extends Ui = Ui>(props: NextClerkProviderPr
         return;
       }
 
-      await invalidateCacheAction().catch(() => {});
+      await import('../server-actions.js').then(({ invalidateCacheAction }) => invalidateCacheAction()).catch(() => {});
     };
 
     window.__internal_onAfterSetActive = () => {

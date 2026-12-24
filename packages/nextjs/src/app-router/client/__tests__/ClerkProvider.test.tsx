@@ -2,7 +2,11 @@ import { cleanup, render } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { invalidateCacheAction, refresh } = vi.hoisted(() => ({ invalidateCacheAction: vi.fn(), refresh: vi.fn() }));
+const { invalidateCacheAction, loadServerActions, refresh } = vi.hoisted(() => ({
+  invalidateCacheAction: vi.fn(),
+  loadServerActions: vi.fn(),
+  refresh: vi.fn(),
+}));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh, push: vi.fn(), replace: vi.fn() }),
@@ -13,7 +17,10 @@ vi.mock('@clerk/react/internal', () => ({
   InternalClerkProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('../../server-actions', () => ({ invalidateCacheAction }));
+vi.mock('../../server-actions', () => {
+  loadServerActions();
+  return { invalidateCacheAction };
+});
 
 vi.mock('../ClerkScripts', () => ({ ClerkScripts: () => null }));
 
@@ -37,6 +44,15 @@ describe('ClientClerkProvider __internal_onBeforeSetActive', () => {
   afterEach(() => {
     cleanup();
     delete (window as { next?: unknown }).next;
+  });
+
+  it('loads the server action only when the cache needs to be invalidated', async () => {
+    expect(loadServerActions).not.toHaveBeenCalled();
+
+    await window.__internal_onBeforeSetActive();
+
+    expect(loadServerActions).toHaveBeenCalledTimes(1);
+    expect(invalidateCacheAction).toHaveBeenCalledTimes(1);
   });
 
   it('waits for the cache invalidation before it resolves', async () => {
