@@ -20,6 +20,7 @@ import { render } from '@testing-library/react';
 import React from 'react';
 import { afterAll, beforeAll, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
+import { IsomorphicClerk } from '../../isomorphicClerk';
 import type { ClerkProviderProps as GenericClerkProviderProps, Ui } from '../../types';
 import { ClerkProvider } from '../ClerkProvider';
 
@@ -250,6 +251,55 @@ describe('ClerkProvider', () => {
         routerPush: () => {},
         routerReplace: () => {},
       }).toMatchTypeOf<ClerkProviderProps>();
+    });
+  });
+
+  describe('option updates', () => {
+    const pk = 'pk_test_Y2xlcmsuY2xlcmsuZGV2JA';
+
+    it('sends the new options to clerk-js when a URL option changes', () => {
+      const { rerender, unmount } = render(
+        <ClerkProvider
+          publishableKey={pk}
+          afterSignOutUrl='/en'
+        >
+          <div />
+        </ClerkProvider>,
+      );
+      const { __internal_updateProps: updateProps } = IsomorphicClerk.getOrCreateInstance({ publishableKey: pk });
+      vi.mocked(updateProps).mockClear();
+
+      rerender(
+        <ClerkProvider
+          publishableKey={pk}
+          afterSignOutUrl='/sk'
+        >
+          <div />
+        </ClerkProvider>,
+      );
+
+      expect(updateProps).toHaveBeenCalledTimes(1);
+      expect(updateProps).toHaveBeenCalledWith({ options: expect.objectContaining({ afterSignOutUrl: '/sk' }) });
+      unmount();
+    });
+
+    it('does not send options again when a re-render leaves them unchanged', () => {
+      const tree = () => (
+        <ClerkProvider
+          publishableKey={pk}
+          afterSignOutUrl='/en'
+        >
+          <div />
+        </ClerkProvider>
+      );
+      const { rerender, unmount } = render(tree());
+      const { __internal_updateProps: updateProps } = IsomorphicClerk.getOrCreateInstance({ publishableKey: pk });
+      vi.mocked(updateProps).mockClear();
+
+      rerender(tree());
+
+      expect(updateProps).not.toHaveBeenCalled();
+      unmount();
     });
   });
 

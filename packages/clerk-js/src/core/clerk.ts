@@ -3511,10 +3511,8 @@ export class Clerk implements ClerkInterface {
     // 2. clerk-js initializes propA with a default value
     // 3. The customer update propB independently of propA and window.Clerk.updateProps is called
     // 4. If we don't merge the new props with the current options, propA will be reset to undefined
-    const props = {
-      ..._props,
-      options: this.#initOptions({ ...this.#options, ..._props.options }),
-    };
+    this.#options = this.#initOptions({ ...this.#options, ..._props.options });
+    const props = { ..._props, options: this.#options };
 
     return this.#clerkUI?.then(ui => ui.ensureMounted()).then(controls => controls.updateProps(props));
   };

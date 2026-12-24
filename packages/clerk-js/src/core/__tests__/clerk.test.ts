@@ -6119,6 +6119,63 @@ describe('Clerk singleton', () => {
     });
   });
 
+  describe('__internal_updateProps', () => {
+    beforeEach(() => {
+      mockEnvironmentFetch.mockReturnValue(
+        Promise.resolve({
+          userSettings: mockUserSettings,
+          displayConfig: mockDisplayConfig,
+          isSingleSession: () => false,
+          isProduction: () => true,
+          isDevelopmentOrStaging: () => false,
+        }),
+      );
+      mockClientFetch.mockReturnValue(Promise.resolve({ signedInSessions: [] }));
+    });
+
+    it('uses the updated options when building URLs', async () => {
+      const sut = new Clerk(productionPublishableKey);
+      await sut.load({ ...mockedLoadOptions, signInUrl: '/en/sign-in', afterSignOutUrl: '/en' });
+
+      void sut.__internal_updateProps({ options: { signInUrl: '/sk/sign-in', afterSignOutUrl: '/sk' } });
+
+      expect(new URL(sut.buildAfterSignOutUrl(), window.location.origin).pathname).toBe('/sk');
+      expect(new URL(sut.buildSignInUrl(), window.location.origin).pathname).toBe('/sk/sign-in');
+    });
+
+    it('navigates with the updated router functions', async () => {
+      const initialPush = vi.fn();
+      const updatedPush = vi.fn();
+      const sut = new Clerk(productionPublishableKey);
+      await sut.load({ routerPush: initialPush, routerReplace: initialPush });
+
+      void sut.__internal_updateProps({ options: { routerPush: updatedPush, routerReplace: updatedPush } });
+      await sut.navigate('/next');
+
+      expect(updatedPush).toHaveBeenCalledTimes(1);
+      expect(initialPush).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the update has no options', { appearance: {} }],
+      ['the update omits them', { options: { localization: {} } }],
+    ])('keeps the options passed to load when %s', async (_, props) => {
+      const updateProps = vi.fn();
+      const mockClerkUICtor = vi.fn(function () {
+        return { ensureMounted: () => Promise.resolve({ updateProps }) };
+      });
+      const sut = new Clerk(productionPublishableKey);
+      await sut.load({ ...mockedLoadOptions, afterSignOutUrl: '/en', ui: { ClerkUI: mockClerkUICtor } });
+
+      await sut.__internal_updateProps(props);
+
+      expect(new URL(sut.buildAfterSignOutUrl(), window.location.origin).pathname).toBe('/en');
+      expect(updateProps).toHaveBeenCalledWith(
+        expect.objectContaining({ options: expect.objectContaining({ afterSignOutUrl: '/en' }) }),
+      );
+    });
+  });
+
   describe('ui.ClerkUI option', () => {
     beforeEach(() => {
       mockEnvironmentFetch.mockReturnValue(

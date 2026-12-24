@@ -68,7 +68,19 @@ const useLoadedIsomorphicClerk = (mergedOptions: IsomorphicClerkOptions) => {
 
   React.useEffect(() => {
     void isomorphicClerkRef.current.__internal_updateProps({ options: mergedOptions });
-  }, [mergedOptions.localization]);
+  }, [
+    mergedOptions.localization,
+    mergedOptions.signInUrl,
+    mergedOptions.signUpUrl,
+    mergedOptions.waitlistUrl,
+    mergedOptions.signInForceRedirectUrl,
+    mergedOptions.signUpForceRedirectUrl,
+    mergedOptions.signInFallbackRedirectUrl,
+    mergedOptions.signUpFallbackRedirectUrl,
+    mergedOptions.afterSignOutUrl,
+    mergedOptions.afterMultiSessionSingleSignOutUrl,
+    mergedOptions.newSubscriptionRedirectUrl,
+  ]);
 
   React.useEffect(() => {
     isomorphicClerkRef.current.on('status', setClerkStatus);
