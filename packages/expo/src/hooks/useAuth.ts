@@ -1,7 +1,7 @@
 import { useAuth as useAuthBase } from '@clerk/react';
 import { isNetworkError } from '@clerk/shared/error';
 import type { GetToken, GetTokenOptions, UseAuthReturn } from '@clerk/shared/types';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { SessionJWTCache } from '../cache';
 
@@ -10,7 +10,8 @@ import { SessionJWTCache } from '../cache';
  * The caching is used only when no options are passed to getToken.
  */
 export const useAuth = (options?: Parameters<typeof useAuthBase>[0]): UseAuthReturn => {
-  const { getToken: getTokenBase, ...rest } = useAuthBase(options);
+  const auth = useAuthBase(options);
+  const { getToken: getTokenBase } = auth;
 
   const getToken: GetToken = useCallback(
     (opts?: GetTokenOptions): Promise<string | null> =>
@@ -34,5 +35,5 @@ export const useAuth = (options?: Parameters<typeof useAuthBase>[0]): UseAuthRet
     [getTokenBase],
   );
 
-  return { ...rest, getToken };
+  return useMemo(() => ({ ...auth, getToken }), [auth, getToken]);
 };

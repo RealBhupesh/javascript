@@ -146,8 +146,21 @@ export function useDerivedAuth(
   authObject: any,
   { treatPendingAsSignedOut = true }: PendingSessionOptions = {},
 ): UseAuthReturn {
-  const { userId, orgId, orgRole, has, signOut, getToken, orgPermissions, factorVerificationAge, sessionClaims } =
-    authObject ?? {};
+  const {
+    sessionId,
+    sessionStatus,
+    userId,
+    actor,
+    orgId,
+    orgRole,
+    orgSlug,
+    has,
+    signOut,
+    getToken,
+    orgPermissions,
+    factorVerificationAge,
+    sessionClaims,
+  } = authObject ?? {};
 
   const derivedHas = useCallback(
     (params: Parameters<CheckAuthorizationWithCustomPermissions>[0]) => {
@@ -167,17 +180,41 @@ export function useDerivedAuth(
     [has, userId, orgId, orgRole, orgPermissions, factorVerificationAge, sessionClaims],
   );
 
-  const payload = resolveAuthState({
-    authObject: {
-      ...authObject,
+  const payload = useMemo(
+    () =>
+      resolveAuthState({
+        authObject: {
+          sessionId,
+          sessionStatus,
+          sessionClaims,
+          userId,
+          actor,
+          orgId,
+          orgRole,
+          orgSlug,
+          getToken,
+          signOut,
+          has: derivedHas,
+        },
+        options: {
+          treatPendingAsSignedOut,
+        },
+      }),
+    [
+      sessionId,
+      sessionStatus,
+      sessionClaims,
+      userId,
+      actor,
+      orgId,
+      orgRole,
+      orgSlug,
       getToken,
       signOut,
-      has: derivedHas,
-    },
-    options: {
+      derivedHas,
       treatPendingAsSignedOut,
-    },
-  });
+    ],
+  );
 
   if (!payload) {
     return errorThrower.throw(invalidStateError);

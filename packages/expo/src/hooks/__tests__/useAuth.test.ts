@@ -4,14 +4,16 @@ import { describe, expect, test, vi } from 'vitest';
 import { useAuth } from '../useAuth';
 
 const mocks = vi.hoisted(() => {
+  const getTokenBase = vi.fn();
   return {
-    getTokenBase: vi.fn(),
+    useAuthBase: vi.fn(() => ({ isLoaded: true, isSignedIn: true, getToken: getTokenBase })),
+    getTokenBase,
   };
 });
 
 vi.mock('@clerk/react', () => {
   return {
-    useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: mocks.getTokenBase }),
+    useAuth: mocks.useAuthBase,
   };
 });
 
@@ -23,5 +25,20 @@ describe('useAuth', () => {
     rerender();
 
     expect(result.current.getToken).toBe(firstGetToken);
+  });
+
+  test('returns a new object only when the base auth object changes', () => {
+    const signedIn = { isLoaded: true, isSignedIn: true, getToken: mocks.getTokenBase };
+    mocks.useAuthBase.mockReturnValue(signedIn);
+    const { result, rerender } = renderHook(() => useAuth());
+    const first = result.current;
+
+    rerender();
+    expect(result.current).toBe(first);
+
+    mocks.useAuthBase.mockReturnValue({ ...signedIn, isSignedIn: false });
+    rerender();
+    expect(result.current).not.toBe(first);
+    expect(result.current.isSignedIn).toBe(false);
   });
 });

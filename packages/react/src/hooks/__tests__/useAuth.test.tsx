@@ -70,6 +70,24 @@ describe('useAuth', () => {
       );
     }).not.toThrow();
   });
+
+  test('returns the same object when the component re-renders without an auth change', () => {
+    const clerk = { addListener: vi.fn(() => () => {}) } as unknown as LoadedClerk;
+    const contextValue = { value: clerk };
+    const initialState = { userId: null, sessionId: null } as any;
+    const { result, rerender } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => (
+        <ClerkInstanceContext.Provider value={contextValue}>
+          <InitialStateProvider initialState={initialState}>{children}</InitialStateProvider>
+        </ClerkInstanceContext.Provider>
+      ),
+    });
+    const first = result.current;
+
+    rerender();
+
+    expect(result.current).toBe(first);
+  });
 });
 
 describe('useAuth.getToken', () => {
@@ -321,6 +339,76 @@ describe('useDerivedAuth', () => {
     expect(result).toBe(false);
     expectTypeOf(result).toBeBoolean();
     expect(mockHas).toHaveBeenCalledWith({ permission: 'test' });
+  });
+
+  describe('reference stability', () => {
+    const signOut = vi.fn();
+    const getToken = vi.fn();
+    const signedIn = {
+      sessionId: 'session123',
+      sessionStatus: 'active',
+      sessionClaims: stubSessionClaims({ sessionId: 'session123', userId: 'user123', orgId: 'org123' }),
+      userId: 'user123',
+      actor: null,
+      orgId: 'org123',
+      orgRole: 'admin',
+      orgSlug: 'my-org',
+      orgPermissions: ['org:read'],
+      factorVerificationAge: null,
+      signOut,
+      getToken,
+    };
+
+    it.each([
+      ['signed in', signedIn],
+      ['signed out', { sessionId: null, userId: null, signOut, getToken }],
+      ['not loaded', { signOut, getToken }],
+      ['pending', { ...signedIn, sessionStatus: 'pending' }],
+    ])('returns the same object when no value changed while %s', (_, authObject) => {
+      const { result, rerender } = renderHook(() => useDerivedAuth({ ...authObject }));
+      const first = result.current;
+
+      rerender();
+
+      expect(result.current).toBe(first);
+    });
+
+    it.each([
+      ['sessionId', { sessionId: 'session456' }],
+      ['sessionStatus', { sessionStatus: 'pending' }],
+      ['sessionClaims', { sessionClaims: { ...signedIn.sessionClaims, iat: 2 } }],
+      ['userId', { userId: 'user456' }],
+      ['actor', { actor: { sub: 'user456' } }],
+      ['orgId', { orgId: 'org456' }],
+      ['orgRole', { orgRole: 'member' }],
+      ['orgSlug', { orgSlug: 'other-org' }],
+      ['orgPermissions', { orgPermissions: ['org:write'] }],
+      ['factorVerificationAge', { factorVerificationAge: [1, 1] }],
+      ['signOut', { signOut: vi.fn() }],
+      ['getToken', { getToken: vi.fn() }],
+    ])('returns a new object when %s changes', (_, change) => {
+      const { result, rerender } = renderHook(authObject => useDerivedAuth(authObject), {
+        initialProps: signedIn as Record<string, unknown>,
+      });
+      const first = result.current;
+
+      rerender({ ...signedIn, ...change });
+
+      expect(result.current).not.toBe(first);
+    });
+
+    it('returns a new object when treatPendingAsSignedOut changes', () => {
+      const pending = { ...signedIn, sessionStatus: 'pending' };
+      const { result, rerender } = renderHook(
+        treatPendingAsSignedOut => useDerivedAuth(pending, { treatPendingAsSignedOut }),
+        { initialProps: true },
+      );
+      expect(result.current.isSignedIn).toBe(false);
+
+      rerender(false);
+
+      expect(result.current.isSignedIn).toBe(true);
+    });
   });
 
   it('allows to pass system permissions', () => {
