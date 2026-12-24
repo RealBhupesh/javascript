@@ -19,6 +19,7 @@ import type {
   SignInProps,
   SignUpModalProps,
   SignUpProps,
+  UserButtonProps,
   UserProfileModalProps,
   UserProfileProps,
   WaitlistModalProps,
@@ -389,6 +390,11 @@ const Components = (props: ComponentsProps) => {
       assertDOMElement(node);
       nodesRef.current.set(node, { key: `p${++portalCt}`, name, props, appearanceKey });
       triggerRender();
+
+      const userProfileProps = name === 'UserButton' && (props as UserButtonProps | undefined)?.userProfileProps;
+      if (userProfileProps) {
+        setState(s => ((s.userProfileModal as unknown) === true ? { ...s, userProfileModal: userProfileProps } : s));
+      }
     };
 
     componentsControls.unmountComponent = params => {
